@@ -2,12 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12151d" media="(max-width: 700px), (hover: none) and (pointer: coarse), (prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f7fb">
 <meta name="referrer" content="no-referrer">
 <title>검색</title>
 <style>
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f6f7fb;
   --card: #fff;
   --fg: #1d2433;
@@ -17,8 +19,9 @@
   --subtle: #eef3fd;
   --shadow: 0 4px 20px #0001;
 }
-@media (prefers-color-scheme: dark) {
+@media (max-width: 700px), (hover: none) and (pointer: coarse), (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
     --bg: #12151d;
     --card: #1c212d;
     --fg: #e8ecf5;
@@ -99,6 +102,7 @@ a { color: var(--accent); }
   color: inherit;
   font-size: 18px;
 }
+.search-form input::placeholder, .page-editor input::placeholder { color: var(--muted); opacity: 1; }
 .note, .status { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
 .status:empty { display: none; }
 .admin-view { width: min(100%, 1080px); margin: 0 auto; padding: 48px 24px; }
@@ -148,8 +152,25 @@ a { color: var(--accent); }
 .page-editor .secondary { padding: 6px 10px; font-size: 14px; }
 .page-editor .status { flex-basis: 100%; margin: 0; }
 .empty { margin: 0; padding: 38px 16px; color: var(--muted); text-align: center; }
-@media (max-width: 650px) {
-  .admin-view { padding: 32px 16px; }
+@media (max-width: 700px), (hover: none) and (pointer: coarse) {
+  .admin-entry {
+    inset: env(safe-area-inset-top) auto auto env(safe-area-inset-left);
+    width: 56px;
+    height: 56px;
+  }
+  .search-view, .admin-view {
+    padding: calc(24px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .search-panel { max-width: 520px; }
+  .search-panel h1 { margin-bottom: 20px; font-size: 36px; }
+  .search-form { padding-left: 16px; }
+  .search-form .primary { min-height: 48px; padding-inline: 18px; }
+  .admin-header { gap: 12px; margin-bottom: 20px; }
+  .admin-header .secondary { min-height: 44px; }
+  .page-editor summary { min-height: 44px; padding-block: 11px; }
+  .page-editor form { margin-top: 0; }
+  .page-editor input, .page-editor .secondary { min-height: 44px; font-size: 16px; }
   .history thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .history table, .history tbody, .history tr { display: block; }
   .history tr { padding: 8px 14px; }
@@ -157,7 +178,7 @@ a { color: var(--accent); }
   .history tbody tr + tr { border-top: 1px solid var(--line); }
   .history tbody th, .history tbody td {
     display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-columns: min(37%, 104px) minmax(0, 1fr);
     gap: 8px;
     width: auto;
     padding: 6px 0;
@@ -172,9 +193,9 @@ a { color: var(--accent); }
   <section class="search-view" id="search-view" aria-labelledby="search-title">
     <button class="admin-entry" id="admin-entry" type="button" aria-label="관리자 화면 열기. 열 번 누르세요."></button>
     <div class="search-panel">
-      <h1 id="search-title">검색</h1>
+      <h1 id="search-title" tabindex="-1">검색</h1>
       <form class="search-form" id="search-form" action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer">
-        <input id="query" name="q" type="search" placeholder="Google에서 검색" autocomplete="off" autofocus required aria-label="검색어">
+        <input id="query" name="q" type="search" placeholder="Google에서 검색" autocomplete="off" required aria-label="검색어">
         <button class="primary" type="submit">검색</button>
       </form>
       <p class="note">검색 기록은 현재 브라우저에 저장됩니다.</p>
@@ -229,6 +250,7 @@ const pageEditorTemplate = byId("page-editor-template");
 const historyStatus = byId("history-status");
 const historyTable = byId("history-table");
 const historyBody = byId("history-body");
+const mobileLayout = window.matchMedia("(max-width: 700px), (hover: none) and (pointer: coarse)");
 
 const prefix = "search-start:index:v1:";
 const searchPrefix = prefix + "search:";
@@ -422,12 +444,14 @@ byId("back").addEventListener("click", () => {
   adminView.hidden = true;
   searchView.hidden = false;
   document.title = "검색";
-  queryInput.focus();
+  (mobileLayout.matches ? byId("search-title") : queryInput).focus();
 });
 
 window.addEventListener("storage", event => {
   if (!adminView.hidden && (!event.key || event.key.startsWith(prefix))) renderHistory();
 });
+
+if (!mobileLayout.matches) queryInput.focus();
 </script>
 </body>
 </html>
