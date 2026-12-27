@@ -24,7 +24,7 @@ button,input,select{font:inherit;color:#eee;background:#262626;border:1px solid 
 <div id="msg"></div>
 <p>검은 화면에서 4번 밀기 = 번호 두 자리 (07 → 0, 7 / 100 → 0, 0)</p>
 <div id="dark"></div>
-<script src="config.js"></script><script src="rule.js"></script>
+<script src="/magic/config.js"></script><script src="/magic/rule.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const say=t=>$('msg').textContent=t, buzz=p=>navigator.vibrate&&navigator.vibrate(p);
@@ -48,7 +48,7 @@ $('find').oninput=show;
 // 관객 화면(list.html)에 있는 게임 목록을 그대로 가져옵니다.
 (async()=>{
   try{
-    const html=await (await fetch('list.html',{cache:'no-store'})).text();
+    const html=await (await fetch('index.html',{cache:'no-store'})).text();
     GAMES=JSON.parse(html.match(/const INITIAL_GAMES = (\[[\s\S]*?\n\s*\]);/)[1]);
   }catch(e){ fail('게임 목록을 못 불러왔습니다. 새로고침 하세요'); return; }
   try{
