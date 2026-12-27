@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>조작 화면</title>
+<style>
+[hidden]{display:none!important}
+body{margin:0;padding:14px;background:#111;color:#eee;font-family:system-ui,sans-serif;text-align:center;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:#eee;background:#262626;border:1px solid #555;border-radius:10px;padding:10px}
+button.on{background:#2f6fed;border-color:#2f6fed}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.row button{min-width:52px}
+#pad{height:200px;border:2px dashed #555;border-radius:16px;display:flex;align-items:center;justify-content:center;flex-direction:column;touch-action:none;font-size:30px}
+#msg{min-height:1.6em;font-size:20px;margin:8px}
+#dark{position:fixed;inset:0;background:#000;touch-action:none;display:none}
+</style></head><body>
+<div id="state"></div>
+<div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="비밀 번호 6자리 이상" autocomplete="off"></div>
+<div class="row"><button id="mSend" class="on">눈으로 보내기</button><button id="mCalc">위치 계산</button></div>
+<div class="row" id="deckRow" hidden><select id="deck"><option>Tamariz</option><option>Aronson</option></select></div>
+<div id="pad"><div id="typed">여기를 밀어 입력</div></div>
+<div id="msg"></div>
+<div class="row"><button id="back">지우기</button><button id="black">검은 화면</button></div>
+<div id="buttons"><div class="row" id="ranks"></div><div class="row" id="suits"></div></div>
+<div class="row"><button id="clear">눈 비우기</button></div>
+<div id="dark"></div>
+<script src="config.js"></script><script src="stacks.js"></script><script src="rule.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let mode='send', seq='', pickRank=null, start=null, lastTap=0, wait=null;
+$('state').textContent = CONFIG.url ? '' : '연습 모드 (다른 휴대폰에는 전달되지 않습니다)';
+try{ $('pin').value=localStorage.getItem('magic_pin')||'' }catch(e){}
+const say=t=>$('msg').textContent=t;
+const buzz=p=>navigator.vibrate&&navigator.vibrate(p);
+
+async function send(rank,suit){
+  const label = rank ? RANKS[rank-1]+SUITS[suit] : '비움';
+  if(!CONFIG.url){ localStorage.setItem('magic_card',JSON.stringify({rank,suit})); say(label+' 보냄 (연습)'); buzz(80); return; }
+  const pin=$('pin').value;
+  if(pin.length<6){ say('비밀 번호를 6자리 이상 넣으세요'); buzz([200,100,200]); return; }
+  say('보내는 중…');
+  try{
+    const r=await fetch(CONFIG.url+'/rest/v1/rpc/set_card',{method:'POST',
+      headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
+      body:JSON.stringify({p_pin:pin,p_rank:rank,p_suit:suit})});
+    const v=r.ok?await r.json():'error';
+    if(v==='ok'){ localStorage.setItem('magic_pin',pin); say(label+' 보냄'); buzz(80); }
+    else { say({wrong:'비밀 번호가 다릅니다',locked:'5분 뒤 다시 하세요',short:'6자리 이상 필요'}[v]||'전송 실패'); buzz([200,100,200]); }
+  }catch(e){ say('인터넷 연결을 확인하세요'); buzz([200,100,200]); }
+}
+
+function input(a){
+  clearTimeout(wait); seq+=a; $('typed').textContent=seq; buzz(20);
+  const need = mode==='send'?3:7;
+  if(seq.length<need) return;
+  const s=seq; seq='';
+  if(mode==='send'){
+    const c=parseCard(s);
+    if(!c){ say('잘못된 입력: '+s); buzz([200,100,200]); return; }
+    send(c.rank,c.suit);
+  } else {
+    const c=parseCard(s.slice(0,3)), pos=parsePos(s.slice(3));
+    if(!c||!pos){ say('잘못된 입력: '+s); buzz([200,100,200]); return; }
+    const r=calc(STACKS[$('deck').value].split(' '),c,pos);
+    say(r.card+' → '+pos+'번째 : '+r.cut+'장 컷 (맨 아래 '+pretty(r.bottom)+')'); buzz(80);
+  }
+}
+function reset(){ seq=''; $('typed').textContent='여기를 밀어 입력'; }
+function setMode(m){ mode=m; reset(); say('');
+  $('mSend').className=m==='send'?'on':''; $('mCalc').className=m==='calc'?'on':'';
+  $('deckRow').hidden=m!=='calc'; $('buttons').hidden=m!=='send'; }
+$('mSend').onclick=()=>setMode('send'); $('mCalc').onclick=()=>setMode('calc');
+$('back').onclick=()=>{ seq=seq.slice(0,-1); $('typed').textContent=seq||'여기를 밀어 입력'; };
+$('clear').onclick=()=>send(null,null);
+
+for(const el of [$('pad'),$('dark')]){
+  el.addEventListener('pointerdown',e=>{ start=[e.clientX,e.clientY]; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointerup',e=>{
+    if(!start) return;
+    const dx=e.clientX-start[0], dy=e.clientY-start[1]; start=null;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<50){
+      if(el.id==='dark'){ if(Date.now()-lastTap<300) el.style.display='none'; lastTap=Date.now(); }
+      return;
+    }
+    input(Math.abs(dx)>Math.abs(dy)?(dx>0?'→':'←'):(dy>0?'↓':'↑'));
+  });
+}
+addEventListener('keydown',e=>{
+  const a={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}[e.key];
+  if(a&&!e.repeat&&e.target.id!=='pin'){ e.preventDefault(); input(a); }
+});
+$('black').onclick=()=>{ reset(); $('pin').blur(); $('dark').style.display='block'; };
+
+RANKS.forEach((t,i)=>{ const b=document.createElement('button'); b.textContent=t;
+  b.onclick=()=>{ pickRank=i+1; [...$('ranks').children].forEach(x=>x.className=''); b.className='on'; }; $('ranks').append(b); });
+SUITS.forEach((t,i)=>{ const b=document.createElement('button'); b.textContent=t+'\uFE0E';
+  b.onclick=()=>pickRank?send(pickRank,i):say('숫자를 먼저 누르세요'); $('suits').append(b); });
+</script>
+</body></html>
