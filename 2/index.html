@@ -9,13 +9,13 @@
 <body>
 <script>
 history.replaceState(null,'','/2');
-fetch('/magic/list.html',{cache:'no-cache'}).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(h){
+fetch('/rank/index.html',{cache:'no-cache'}).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(h){
   h=h.replace('src="config.js"','src="/magic/config.js"')
      .split("addEventListener('DOMContentLoaded'").join("addEventListener('page-ready'");
   var end=h.lastIndexOf('</body>');
   h=h.slice(0,end)+"<script>window.dispatchEvent(new Event('page-ready'))<\/script>"+h.slice(end);
   document.open(); document.write(h); document.close();
-}).catch(function(){ location.replace('/magic/list.html'); });
+}).catch(function(){ location.replace('/rank/'); });
 </script>
 </body>
 </html>
