@@ -3,10 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=/magic/list.html">
-  <title>순위 마술</title>
+  <meta name="robots" content="noindex">
+  <title>모두의 순위 - 주간 매출 순위</title>
 </head>
 <body>
-  <a href="/magic/list.html">순위 마술 열기</a>
+<script>
+history.replaceState(null,'','/2');
+fetch('/magic/list.html',{cache:'no-cache'}).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(h){
+  h=h.replace('src="config.js"','src="/magic/config.js"')
+     .split("addEventListener('DOMContentLoaded'").join("addEventListener('page-ready'");
+  var end=h.lastIndexOf('</body>');
+  h=h.slice(0,end)+"<script>window.dispatchEvent(new Event('page-ready'))<\/script>"+h.slice(end);
+  document.open(); document.write(h); document.close();
+}).catch(function(){ location.replace('/magic/list.html'); });
+</script>
 </body>
 </html>
