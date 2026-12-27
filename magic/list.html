@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>모두의 순위</title>
+<style>
+body{margin:0;background:#f4f7f4;color:#17241c;font-family:system-ui,sans-serif}
+header{background:#1f6b47;color:#fff;padding:18px;font-size:22px;font-weight:700}
+#home button{display:block;width:calc(100% - 32px);margin:14px 16px;padding:22px;font-size:22px;border:1px solid #cdd9d0;border-radius:14px;background:#fff;color:inherit}
+ol{margin:0;padding:0;list-style:none}
+li{display:flex;gap:16px;padding:18px;border-bottom:1px solid #dde6df;background:#fff;font-size:20px}
+li b{width:2em;color:#1f6b47;text-align:right}
+</style></head><body>
+<header>모두의 순위</header>
+<div id="home"></div>
+<ol id="list"></ol>
+<script src="config.js"></script><script src="topics.js"></script>
+<script>
+let state={item:0,pos:null};
+const home=document.getElementById('home'), ol=document.getElementById('list');
+for(const name in TOPICS){
+const b=document.createElement('button'); b.textContent=name+' TOP 50';
+b.onclick=()=>{ history.pushState(1,''); open_(name); }; home.append(b);
+}
+let topic=null, shown='';
+function open_(name){ topic=name; shown=''; home.hidden=true; draw(); scrollTo(0,0); }
+addEventListener('popstate',()=>{ topic=null; ol.innerHTML=''; home.hidden=false; });
+function draw(){
+if(!topic) return;
+// 정한 주제만 바뀌고 다른 주제는 그대로입니다.
+const a=state.topic===topic ? arrange(TOPICS[topic],state.item,state.pos) : TOPICS[topic];
+const key=a.join(); if(key===shown) return; shown=key;
+ol.replaceChildren(...a.map((t,i)=>{ const li=document.createElement('li'), n=document.createElement('b'); n.textContent=i+1; li.append(n,t); return li; }));
+}
+async function poll(){
+try{
+const r=await fetch(CONFIG.url+'/rest/v1/magic_list?id=eq.1&select=topic,item,pos',{headers:{apikey:CONFIG.key},cache:'no-store'});
+if(r.ok){ state=(await r.json())[0]||state; draw(); }
+}catch(e){}
+setTimeout(poll,1000);
+}
+poll();
+</script>
+</body></html>
