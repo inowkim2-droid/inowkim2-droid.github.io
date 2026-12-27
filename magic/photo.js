@@ -1,6 +1,6 @@
-// 아래 사진 파일이 있으면 그림 대신 사진을 보여 줍니다.
+// 그림 대신 사진을 보여 줍니다.
 (function(){
-  const OLD='5ac45b09-6d33-40d9-ba90-eb951fe19686.webp'; let FILE='jack.jpg';
+  const FILE='/magic/5ac45b09-6d33-40d9-ba90-eb951fe19686.webp';
   const draw=window.show; let last=null, lens=null;
   function style(c){
     for(const id of ['rank','suit']) Object.assign(document.getElementById(id).style,{transformBox:'fill-box',
@@ -20,6 +20,5 @@
     lens=document.getElementById('lens');
     window.show(last);
   };
-  img.onerror=function(){ if(FILE!==OLD){ FILE=OLD; img.src=FILE; } };
   img.src=FILE;
 })();
