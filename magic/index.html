@@ -40,7 +40,7 @@ function show(c){
 function local(){ try{ show(JSON.parse(localStorage.getItem('magic_card'))) }catch(e){} }
 async function poll(){
   try{
-    const r=await fetch(CONFIG.url+'/rest/v1/magic_card?id=eq.1&select=rank,suit',
+    const r=await fetch(CONFIG.url+'/rest/v1/magic_card?id=eq.1&select=rank,suit,size,alpha',
       {headers:{apikey:CONFIG.key},cache:'no-store'});
     if(r.ok) show((await r.json())[0]);
   }catch(e){}
