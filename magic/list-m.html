@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>순위 조작</title>
+<style>
+body{margin:0;padding:14px;background:#111;color:#eee;font-family:system-ui,sans-serif;text-align:center;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:#eee;background:#262626;border:1px solid #555;border-radius:10px;padding:10px;margin:5px}
+#dark{position:fixed;inset:0;background:#000;touch-action:none;display:none}
+#msg{min-height:1.6em;font-size:20px;margin:10px}
+</style></head><body>
+<input id="pin" type="password" inputmode="numeric" placeholder="비밀 번호 6자리 이상" autocomplete="off">
+<div>주제 <select id="topic"></select> 나올 것 <select id="item"></select></div>
+<div><input id="pos" type="number" min="1" max="50" placeholder="번호 1~50"><button id="go">보내기</button></div>
+<div><button id="black">검은 화면</button><button id="clear">지우기</button></div>
+<div id="msg"></div>
+<p>검은 화면에서 4번 밀기 = 번호 두 자리 (07 → 0, 7)</p>
+<div id="dark"></div>
+<script src="config.js"></script><script src="topics.js"></script><script src="rule.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const say=t=>$('msg').textContent=t, buzz=p=>navigator.vibrate&&navigator.vibrate(p);
+const fail=t=>{ say(t); buzz([200,100,200]); };
+for(const k in TOPICS) $('topic').add(new Option(k,k));
+const fill=()=>$('item').replaceChildren(...TOPICS[$('topic').value].map((t,i)=>new Option(t,i)));
+$('topic').onchange=fill; fill();
+try{ $('pin').value=localStorage.getItem('magic_pin')||'' }catch(e){}
+async function send(pos){
+const pin=$('pin').value;
+if(pin.length<6) return fail('비밀 번호를 6자리 이상 넣으세요');
+try{
+const r=await fetch(CONFIG.url+'/rest/v1/rpc/set_list',{method:'POST',
+headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
+body:JSON.stringify({p_pin:pin,p_topic:$('topic').value,p_item:+$('item').value,p_pos:pos})});
+const v=r.ok?await r.json():'error';
+if(v!=='ok') return fail({wrong:'비밀 번호가 다릅니다',locked:'5분 뒤 다시 하세요'}[v]||'전송 실패');
+try{ localStorage.setItem('magic_pin',pin) }catch(e){}
+say(pos?pos+'번 → '+$('item').selectedOptions[0].text:'지움'); buzz(80);
+}catch(e){ fail('인터넷 연결을 확인하세요'); }
+}
+$('go').onclick=()=>{ const p=+$('pos').value; p>=1&&p<=50&&Number.isInteger(p)?send(p):fail('1~50 을 넣으세요'); };
+$('clear').onclick=()=>send(null);
+let seq='', start=null, lastTap=0;
+const d=$('dark');
+$('black').onclick=()=>{ seq=''; $('pin').blur(); d.style.display='block'; };
+d.onpointerdown=e=>{ start=[e.clientX,e.clientY]; d.setPointerCapture(e.pointerId); };
+d.onpointerup=e=>{
+if(!start) return;
+const dx=e.clientX-start[0], dy=e.clientY-start[1]; start=null;
+if(Math.max(Math.abs(dx),Math.abs(dy))<50){ if(Date.now()-lastTap<300) d.style.display='none'; lastTap=Date.now(); return; }
+seq+=Math.abs(dx)>Math.abs(dy)?(dx>0?'→':'←'):(dy>0?'↓':'↑'); buzz(20);
+if(seq.length<4) return;
+const a=DIGIT_CODES.indexOf(seq.slice(0,2)), b=DIGIT_CODES.indexOf(seq.slice(2)), p=a*10+b; seq='';
+a>=0&&b>=0&&p>=1&&p<=50 ? send(p) : fail('잘못된 입력');
+};
+</script>
+</body></html>
