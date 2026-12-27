@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<base href="/magic/">
+<title>jack.jpg</title>
+<style>html,body{margin:0;background:#1b1714}svg{display:block;width:100%;height:100vh;height:100dvh}</style>
+</head><body>
+<svg viewBox="0 0 896 1145" role="img" aria-label="카드를 든 마술사 사진">
+ <g visibility="hidden"><text id="rank"></text><text id="suit"></text></g>
+</svg>
+<script>history.replaceState(null,'','/1/jack.jpg');</script>
+<script src="config.js"></script>
+<script>
+const R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'], S=['♠','♥','♣','♦'];
+function show(c){
+  const ok = c && c.rank && c.suit!=null;
+  rank.textContent = ok ? R[c.rank-1] : '';
+  suit.textContent = ok ? S[c.suit]+'\uFE0E' : '';
+}
+function local(){ try{ show(JSON.parse(localStorage.getItem('magic_card'))) }catch(e){} }
+async function poll(){
+  try{
+    const r=await fetch(CONFIG.url+'/rest/v1/magic_card?id=eq.1&select=rank,suit,size,alpha',
+      {headers:{apikey:CONFIG.key},cache:'no-store'});
+    if(r.ok) show((await r.json())[0]);
+  }catch(e){}
+  setTimeout(poll,1000);
+}
+if(CONFIG.url) poll(); else { local(); setInterval(local,500); }
+</script>
+<script src="photo.js"></script>
+</body></html>
