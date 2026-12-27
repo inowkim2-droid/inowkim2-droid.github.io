@@ -8,15 +8,10 @@
   async function save(){
     label();
     if(!CONFIG.url) return;
-    const pin=$('pin').value;
-    if(pin.length<6){ say('비밀 번호를 6자리 이상 넣으세요'); return; }
     try{
-      const r=await fetch(CONFIG.url+'/rest/v1/rpc/set_style',{method:'POST',
-        headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
-        body:JSON.stringify({p_pin:pin,p_size:+$('size').value,p_alpha:+$('alpha').value})});
-      const v=r.ok?await r.json():'error';
-      if(v==='ok'){ localStorage.setItem('magic_pin',pin); say('숫자 모양 바꿈'); }
-      else say({wrong:'비밀 번호가 다릅니다',locked:'5분 뒤 다시 하세요',short:'6자리 이상 필요'}[v]||'전송 실패');
+      const v=await sendMagicCommand('set_style',{p_size:+$('size').value,p_alpha:+$('alpha').value});
+      if(v==='ok') say('숫자 모양 바꿈');
+      else say(magicCommandError(v));
     }catch(e){ say('인터넷 연결을 확인하세요'); }
   }
   for(const id of ['size','alpha']){ $(id).oninput=label; $(id).onchange=save; }

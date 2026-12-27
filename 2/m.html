@@ -15,7 +15,6 @@ button,input,select{font:inherit;color:#eee;background:#262626;border:1px solid 
 #games b{width:30px;text-align:right;color:#999}
 .ic{flex:none;width:34px;height:34px;border-radius:9px;object-fit:cover}
 </style></head><body>
-<input id="pin" type="password" inputmode="numeric" placeholder="비밀 번호 6자리 이상" autocomplete="off">
 <div>선택: <b id="pick"></b></div>
 <input id="find" type="search" placeholder="게임 이름 검색" autocomplete="off">
 <div id="games"></div>
@@ -24,7 +23,7 @@ button,input,select{font:inherit;color:#eee;background:#262626;border:1px solid 
 <div id="msg"></div>
 <p>검은 화면에서 4번 밀기 = 번호 두 자리 (07 → 0, 7 / 100 → 0, 0)</p>
 <div id="dark"></div>
-<script src="/magic/config.js"></script><script src="/magic/rule.js"></script>
+<script src="/magic/config.js"></script><script src="/magic/control.js"></script><script src="/magic/rule.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const say=t=>$('msg').textContent=t, buzz=p=>navigator.vibrate&&navigator.vibrate(p);
@@ -45,7 +44,7 @@ function show(){
   $('games').scrollTop=y;
 }
 $('find').oninput=show;
-// 관객 화면(list.html)에 있는 게임 목록을 그대로 가져옵니다.
+// 같은 폴더의 순위 화면에 있는 게임 목록을 읽습니다.
 (async()=>{
   try{
     const html=await (await fetch('index.html',{cache:'no-store'})).text();
@@ -57,18 +56,11 @@ $('find').oninput=show;
   }catch(e){}
   show();
 })();
-try{ $('pin').value=localStorage.getItem('magic_pin')||'' }catch(e){}
 async function send(pos){
   if(pos&&item===null) return fail('게임을 먼저 고르세요');
-  const pin=$('pin').value;
-  if(pin.length<6) return fail('비밀 번호를 6자리 이상 넣으세요');
   try{
-    const r=await fetch(CONFIG.url+'/rest/v1/rpc/set_list',{method:'POST',
-      headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
-      body:JSON.stringify({p_pin:pin,p_topic:'게임',p_item:item??0,p_pos:pos})});
-    const v=r.ok?await r.json():'error';
-    if(v!=='ok') return fail({wrong:'비밀 번호가 다릅니다',locked:'5분 뒤 다시 하세요'}[v]||'전송 실패');
-    try{ localStorage.setItem('magic_pin',pin) }catch(e){}
+    const v=await sendMagicCommand('set_list',{p_topic:'게임',p_item:item??0,p_pos:pos});
+    if(v!=='ok') return fail(magicCommandError(v));
     cur={item:item??0,pos}; show();
     say(pos?pos+'위 → '+GAMES[item].name:'원래대로'); buzz(80);
   }catch(e){ fail('인터넷 연결을 확인하세요'); }
@@ -77,7 +69,7 @@ $('go').onclick=()=>{ const p=+$('pos').value; p>=1&&p<=100&&Number.isInteger(p)
 $('clear').onclick=()=>send(null);
 let seq='', start=null, lastTap=0;
 const d=$('dark');
-$('black').onclick=()=>{ seq=''; $('pin').blur(); d.style.display='block'; };
+$('black').onclick=()=>{ seq=''; document.activeElement.blur(); d.style.display='block'; };
 d.onpointerdown=e=>{ start=[e.clientX,e.clientY]; d.setPointerCapture(e.pointerId); };
 d.onpointerup=e=>{
   if(!start) return;

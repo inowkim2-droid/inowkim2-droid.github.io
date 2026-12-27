@@ -15,7 +15,6 @@ button.on{background:#2f6fed;border-color:#2f6fed}
 #dark{position:fixed;inset:0;background:#000;touch-action:none;display:none}
 </style></head><body>
 <div id="state"></div>
-<div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="비밀 번호 6자리 이상" autocomplete="off"></div>
 <div class="row"><button id="mSend" class="on">눈으로 보내기</button><button id="mCalc">위치 계산</button></div>
 <div class="row" id="deckRow" hidden><select id="deck"><option>Tamariz</option><option>Aronson</option></select></div>
 <div id="pad"><div id="typed">여기를 밀어 입력</div></div>
@@ -24,28 +23,22 @@ button.on{background:#2f6fed;border-color:#2f6fed}
 <div id="buttons"><div class="row" id="ranks"></div><div class="row" id="suits"></div></div>
 <div class="row"><button id="clear">눈 비우기</button></div>
 <div id="dark"></div>
-<script src="/magic/config.js"></script><script src="/magic/stacks.js"></script><script src="/magic/rule.js"></script><script src="/magic/style.js" defer></script>
+<script src="/magic/config.js"></script><script src="/magic/control.js"></script><script src="/magic/stacks.js"></script><script src="/magic/rule.js"></script><script src="/magic/style.js" defer></script>
 <script>
 const $=id=>document.getElementById(id);
 let mode='send', seq='', pickRank=null, start=null, lastTap=0, wait=null;
 $('state').textContent = CONFIG.url ? '' : '연습 모드 (다른 휴대폰에는 전달되지 않습니다)';
-try{ $('pin').value=localStorage.getItem('magic_pin')||'' }catch(e){}
 const say=t=>$('msg').textContent=t;
 const buzz=p=>navigator.vibrate&&navigator.vibrate(p);
 
 async function send(rank,suit){
   const label = rank ? RANKS[rank-1]+SUITS[suit] : '비움';
   if(!CONFIG.url){ localStorage.setItem('magic_card',JSON.stringify({rank,suit})); say(label+' 보냄 (연습)'); buzz(80); return; }
-  const pin=$('pin').value;
-  if(pin.length<6){ say('비밀 번호를 6자리 이상 넣으세요'); buzz([200,100,200]); return; }
   say('보내는 중…');
   try{
-    const r=await fetch(CONFIG.url+'/rest/v1/rpc/set_card',{method:'POST',
-      headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
-      body:JSON.stringify({p_pin:pin,p_rank:rank,p_suit:suit})});
-    const v=r.ok?await r.json():'error';
-    if(v==='ok'){ localStorage.setItem('magic_pin',pin); say(label+' 보냄'); buzz(80); }
-    else { say({wrong:'비밀 번호가 다릅니다',locked:'5분 뒤 다시 하세요',short:'6자리 이상 필요'}[v]||'전송 실패'); buzz([200,100,200]); }
+    const v=await sendMagicCommand('set_card',{p_rank:rank,p_suit:suit});
+    if(v==='ok'){ say(label+' 보냄'); buzz(80); }
+    else { say(magicCommandError(v)); buzz([200,100,200]); }
   }catch(e){ say('인터넷 연결을 확인하세요'); buzz([200,100,200]); }
 }
 
@@ -87,9 +80,9 @@ for(const el of [$('pad'),$('dark')]){
 }
 addEventListener('keydown',e=>{
   const a={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}[e.key];
-  if(a&&!e.repeat&&e.target.id!=='pin'){ e.preventDefault(); input(a); }
+  if(a&&!e.repeat&&!e.target.matches('input, select')){ e.preventDefault(); input(a); }
 });
-$('black').onclick=()=>{ reset(); $('pin').blur(); $('dark').style.display='block'; };
+$('black').onclick=()=>{ reset(); document.activeElement.blur(); $('dark').style.display='block'; };
 
 RANKS.forEach((t,i)=>{ const b=document.createElement('button'); b.textContent=t;
   b.onclick=()=>{ pickRank=i+1; [...$('ranks').children].forEach(x=>x.className=''); b.className='on'; }; $('ranks').append(b); });
