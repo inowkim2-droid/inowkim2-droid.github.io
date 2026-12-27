@@ -1,6 +1,6 @@
 // 그림 대신 사진을 보여 줍니다.
 (function(){
-  const FILE='/magic/5ac45b09-6d33-40d9-ba90-eb951fe19686.webp';
+  const FILE='/magic/jack.jpg';
   const draw=window.show; let last=null, lens=null;
   function style(c){
     for(const id of ['rank','suit']) Object.assign(document.getElementById(id).style,{transformBox:'fill-box',
