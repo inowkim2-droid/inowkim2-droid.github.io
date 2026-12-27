@@ -19,13 +19,14 @@ button,input,select{font:inherit;color:#eee;background:#262626;border:1px solid 
 <input id="find" type="search" placeholder="게임 이름 검색" autocomplete="off">
 <div id="games"></div>
 <div><input id="pos" type="number" min="1" max="100" placeholder="번호 1~100"><button id="go">이동</button></div>
-<div><button id="black">검은 화면</button><button id="clear">지우기</button></div>
+<div><button id="black">검은 화면</button><button id="clear">지우기</button><button id="direction-help" type="button">방향키 설명</button></div>
 <div id="msg"></div>
 <p>검은 화면에서 4번 밀기 = 번호 두 자리 (07 → 0, 7 / 100 → 0, 0)</p>
 <div id="dark"></div>
-<script src="/magic/config.js"></script><script src="/magic/control.js"></script><script src="/magic/rule.js"></script>
+<script src="/magic/config.js"></script><script src="/magic/control.js"></script><script src="/magic/rule.js?v=1.5.0"></script>
 <script>
 const $=id=>document.getElementById(id);
+initDirectionGuide();
 const say=t=>$('msg').textContent=t, buzz=p=>navigator.vibrate&&navigator.vibrate(p);
 const fail=t=>{ say(t); buzz([200,100,200]); };
 let GAMES=[], item=null, cur=null; // cur: 지금 옮겨 둔 것 {item,pos}
