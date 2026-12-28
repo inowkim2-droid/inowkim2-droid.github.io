@@ -24,7 +24,7 @@
     path('');
     form.hidden = false; $('code').value = '';
     $('enter').disabled = false; $('notice').textContent = message;
-    if ($('agree')) $('agree').checked = false;
+
   }
   function closed() { leave('사이트가 닫혔습니다.'); }
   async function call(number, session) {
@@ -125,6 +125,6 @@
   window.addEventListener('offline',()=>{ if(token) leave('인터넷 연결이 끊어졌습니다.'); });
   if (valid(direct)) {
     path(direct); $('code').value = direct;
-    if (site!==0) enter(direct);
+    enter(direct);
   } else path('');
 })();
