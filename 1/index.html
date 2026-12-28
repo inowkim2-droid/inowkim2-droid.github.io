@@ -1,31 +1,20 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8">
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title>마술사의 초상</title>
-<style>html,body{margin:0;background:#1b1714}svg{display:block;width:100%;height:100vh;height:100dvh}</style>
-</head><body>
-<svg viewBox="0 0 896 1145" role="img" aria-label="카드를 든 마술사 사진">
- <g visibility="hidden"><text id="rank"></text><text id="suit"></text></g>
-</svg>
-<script src="/magic/config.js"></script>
-<script>
-const R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'], S=['♠','♥','♣','♦'];
-function show(c){
-  const ok = c && c.rank && c.suit!=null;
-  rank.textContent = ok ? R[c.rank-1] : '';
-  suit.textContent = ok ? S[c.suit]+'\uFE0E' : '';
-}
-function local(){ try{ show(JSON.parse(localStorage.getItem('magic_card'))) }catch(e){} }
-async function poll(){
-  try{
-    const r=await fetch(CONFIG.url+'/rest/v1/magic_card?id=eq.1&select=rank,suit,size,alpha',
-      {headers:{apikey:CONFIG.key},cache:'no-store'});
-    if(r.ok) show((await r.json())[0]);
-  }catch(e){}
-  setTimeout(poll,1000);
-}
-if(CONFIG.url) poll(); else { local(); setInterval(local,500); }
-</script>
-<script src="/magic/photo.js?v=1.4.0"></script>
+<title>접속</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{display:grid;min-height:100vh;min-height:100dvh;place-items:center;margin:0;background:#f6f7fa;color:#26223a;font:16px system-ui,sans-serif}
+form{width:min(92vw,420px);padding:20px;background:white;border-radius:18px}
+.row{display:flex;gap:8px}.field{border-radius:10px;display:flex;align-items:center;padding:0 10px;background:#f1f1f6;color:#726d80;flex:1;min-width:0}
+input,button{font:inherit}input{flex:1;min-width:0;background:none;border:0;color:#201932;padding:12px 1px;font-size:18px}button{border:0;border-radius:10px;background:#493980;color:white;font-weight:700;min-height:48px;padding:0 16px;cursor:pointer}
+.agree{display:block;font-size:14px;line-height:1.65;word-break:keep-all;margin-top:16px}.agree input{margin-right:7px}#notice{font-size:14px;text-align:center;margin-bottom:0}#notice:empty{display:none}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+</style></head><body>
+<form id="entry"><div class="row"><label class="field">gqqgle.top/1/<input inputmode="numeric" autocomplete="off" maxlength="12" placeholder="번호" aria-label="번호" id="code" required></label><button id="enter">열기</button></div>
+<p role="status" id="notice"></p></form>
+<iframe title="화면" id="view" referrerpolicy="no-referrer" allowfullscreen hidden></iframe>
+<script src="/magic/config.js"></script><script src="/magic/entry-v2.js"></script>
 </body></html>
