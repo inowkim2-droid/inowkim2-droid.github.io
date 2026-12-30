@@ -6,7 +6,8 @@
   const home = n => '/' + n + '/';
   const marker = ['#hlink', 'svg image', '.rank-block', '#main:not([hidden])','svg image','.rank-block'];
   let results=false;
-  const address=(n,c)=>n===5?home(0)+c+"/rank":n===4?home(0)+c+"/card":home(n)+c+(n===0&&results?"/houdini":"");
+  const cardQ=()=>encodeURIComponent((history.state&&history.state.query)||new URLSearchParams(location.search).get("q")||"google");
+  const address=(n,c)=>n===5?home(0)+c+"/rank":n===4?home(0)+c+"/search?q="+cardQ()+"&ie=UTF-8":home(n)+c+(n===0&&results?"/houdini":"");
   let site, active, staging, version = 0, entryTimer;
   let suspended = document.hidden;
 
@@ -198,7 +199,7 @@
   function route() {
     reset();
     const path = location.pathname.replace(/\/index\.html$/, '/');
-    const child=/^\/0\/([0-9]{1,12})\/(card|houdini|rank)\/?$/.exec(path);
+    const child=/^\/0\/([0-9]{1,12})\/(card|search|houdini|rank)\/?$/.exec(path);
     results=child?.[2]==='houdini';
     if(child){
       site=results?0:child[2]==='rank'?5:4;
