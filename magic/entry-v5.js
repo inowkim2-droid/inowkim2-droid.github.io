@@ -26,6 +26,24 @@
   }
   const visit = (n, code, token=null) => rpc('aileen_visit',{p_site:n,p_code:code,p_token:token});
 
+  function allowsSearchAlert(state, query) {
+    if (state?.search_alerts !== true) return false;
+    if (query == null) return true;
+    const key = v => String(v).normalize('NFC').replace(/\s+/gu, '').toLowerCase();
+    const value = key(query);
+    return !!value && ![state.keywords, state.rank_keywords].some(list =>
+      String(list || '').split('\n').some(term => key(term) === value));
+  }
+  async function canSendSearchAlert(query) {
+    const session=active;
+    if(!session || session.site!==0 || !live(session))return false;
+    try {
+      const data=await visit(0,session.code,session.token);
+      return active===session && live(session) && data?.open===true &&
+        data.token===session.token && allowsSearchAlert(data.state,query);
+    }catch{return false;}
+  }
+
   function discard(s) {
     if (!s) return;
     clearTimeout(s.alarm);
@@ -216,6 +234,7 @@
     else stop();
   }
   window.aileen = Object.freeze({
+    canSendSearchAlert,
     live:()=>live(), check:()=>check(), get code(){return active?.code || '';},
     leave() {
       history.replaceState(null,'',home(site));
@@ -287,3 +306,4 @@
   window.addEventListener('offline',()=>{ if (active || !form.hidden) stop(true); });
   route();
 })();
+
