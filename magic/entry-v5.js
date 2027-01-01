@@ -4,10 +4,22 @@
   const form = $('entry'), progress = $('progress');
   const valid = n => typeof n === 'string' && /^[0-9]{1,12}$/.test(n);
   const home = n => '/' + (n===6?4:n) + '/';
-  const marker = ['#hlink', 'svg image', '.rank-block', '#main:not([hidden])','svg image','.rank-block','#minutes'];
+  const marker = ['#hlink', '.rank-block,svg image', '#calculator,.rank-block', '#main:not([hidden])','svg image','.rank-block','#minutes'];
+  // No query, form values, links or script are captured in the rank transition.
+  let stage=null;
+  function captureStage(doc) {
+    const feed=doc.getElementById('news-feed');
+    if(!doc.getElementById('search-view'))return null;
+    return {
+      feed:doc.getElementById('search-view').classList.contains('mode-feed'),
+      light:doc.documentElement.getAttribute('data-theme')==='light',
+      status:doc.getElementById('news-status')?.textContent,
+      cards:Array.from(feed?.children||[]).slice(0,10).map(c=>c.cloneNode(true))
+    };
+  }
   let results=false;
-  const cardQ=()=>encodeURIComponent((history.state&&history.state.query)||new URLSearchParams(location.search).get("q")||"google");
-  const address=(n,c)=>n===5?home(0)+c+"/rank":n===4?home(0)+c+"/search?q="+cardQ()+"&ie=UTF-8":home(n)+c+(n===0&&results?"/houdini":"");
+  let resultText='';
+  const address=(n,c)=>n===5?home(0)+c+"/rank":n===4?home(0)+c+"/search":home(n)+c+(n===0&&results?"/houdini":"");
   let site, active, staging, version = 0, entryTimer;
   let suspended = document.hidden;
 
@@ -26,24 +38,6 @@
   }
   const visit = (n, code, token=null) => rpc('aileen_visit',{p_site:n,p_code:code,p_token:token});
 
-  function allowsSearchAlert(state, query) {
-    if (state?.search_alerts !== true) return false;
-    if (query == null) return true;
-    const key = v => String(v).normalize('NFC').replace(/\s+/gu, '').toLowerCase();
-    const value = key(query);
-    return !!value && ![state.keywords, state.rank_keywords].some(list =>
-      String(list || '').split('\n').some(term => key(term) === value));
-  }
-  async function canSendSearchAlert(query) {
-    const session=active;
-    if(!session || session.site!==0 || !live(session))return false;
-    try {
-      const data=await visit(0,session.code,session.token);
-      return active===session && live(session) && data?.open===true &&
-        data.token===session.token && allowsSearchAlert(data.state,query);
-    }catch{return false;}
-  }
-
   function discard(s) {
     if (!s) return;
     clearTimeout(s.alarm);
@@ -55,7 +49,7 @@
     clearTimeout(entryTimer);
     discard(active);
     discard(staging);
-    active = staging = null;
+    active = staging = null;stage=null;
     document.body.classList.remove('input');
     delete document.documentElement.dataset.site;
     form.hidden = $('message').hidden = true;
@@ -87,7 +81,7 @@
       if (s === active) stop();
       else if (s === staging) discard(s);
     }, s.expires - performance.now());
-    s.state = data.state;
+    s.state = [0,4].includes(s.site) ? {...data.state,photo:2} : data.state;
     s.holds = /^[0-9]{8}$/.test(data.holds)?data.holds:"03030303";
     if (s.listener) s.listener(s.state);
     return true;
@@ -132,7 +126,9 @@
   // Keep the new document transparent until its real content has been drawn.
   // Guest stopwatch uses internal route 6. Routes 4 and 5 belong to search results.
   function installHold(s){
-    const selector=['#search-title','svg[role="img"]','#trend-svg',null,'svg[role="img"]','#trend-svg','#minutes'][s.site];
+    // Keep /1 and /2 working during the Pages cache transition and SQL rollback.
+    const oldCard=s.site===1 && !s.frame.contentDocument.querySelector('#trend-svg');
+    const selector=['#search-title',oldCard?'svg[role="img"]':'#trend-svg','#trend-svg',null,'svg[role="img"]','#trend-svg','#minutes'][s.site];
     if(!selector)return;
     const d=s.frame.contentDocument, el=d.querySelector(selector);
     if(!el)return;
@@ -157,7 +153,7 @@
     d.addEventListener('pointerdown',e=>{
       cancel();
       if(!current()||!e.isPrimary||e.button!==0||!el.contains(e.target))return;
-      const exit=full(),slot=[0,1,2,-1,1,2,3][s.site]*2+Number(exit);
+      const exit=full(),slot=[0,oldCard?1:2,2,-1,1,2,3][s.site]*2+Number(exit);
       const ms=(Number(s.holds[slot])+1)*500;
       const h=held={exit,ms,id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,touch:e.pointerType!=='mouse'};
       timer=setTimeout(()=>change(h,false),ms);
@@ -224,7 +220,7 @@
         active = s;
         staging = null;
       } else {
-        history.replaceState(history.state,'',address(n,code));
+        history.replaceState(null,'',address(n,code));
       }
       site = n;
       document.documentElement.dataset.site = String(n);
@@ -286,25 +282,22 @@
     else stop();
   }
   window.aileen = Object.freeze({
-    canSendSearchAlert,
-    async watchStop(time){
-      const s=active;
-      if(s?.site!==6||!live(s)||!/^\d{2,}:\d{2}\.\d{2}$/.test(time)||!await check(s)||active!==s)return;
-      await fetch(CONFIG.url+'/functions/v1/aileen-push',{method:'POST',referrerPolicy:'no-referrer',
-        headers:{apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key,'Content-Type':'application/json'},
-        body:JSON.stringify({code:s.code,time})});
-    },
+    async canSendSearchAlert(){return false;},
+    // Older guest documents still call this callback. Do not push stopwatch numbers.
+    async watchStop(){},
     live:()=>live(), check:()=>check(), get code(){return active?.code || '';},
     leave() {
       history.replaceState(null,'',home(site));
       route();
     },
+    stageView:()=>stage,
     async goRank() {
       if(site!==0 || !live() || staging || active.changing)return false;
       const session=active;
       session.changing=true;
       try{
         if(!await check(session)||active!==session)return false;
+        stage=captureStage(session.frame.contentDocument);
         return await openView(5,session.code,true);
       }finally{session.changing=false;}
     },
@@ -314,11 +307,12 @@
       if (!await check(session) || active!==session) return false;
       return openView(4,session.code,true);
     },
-    get result(){return results ? history.state?.query || '마술사 후디니' : '';},
+    get result(){return results ? resultText || '마술사 후디니' : '';},
     setResult(query,replace=false){
       if(site!==0||!live())return;
       results=true;
-      history[replace?'replaceState':'pushState']({query},'',address(0,active.code));
+      resultText=query;
+      history[replace?'replaceState':'pushState'](null,'',address(0,active.code));
     },
     home(){ if(site===0 && live()){results=false;history.replaceState(null,'',home(0)+active.code);} },
     google(query,tab){

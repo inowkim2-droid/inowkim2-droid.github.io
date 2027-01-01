@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.aileen.pushadmin",
+      "sha256_cert_fingerprints": [
+        "62:81:52:57:09:EB:3A:18:12:19:97:48:26:68:D7:B5:28:A7:AF:E1:84:C3:0B:C8:B2:2A:7C:C3:94:CA:D7:B1"
+      ]
+    }
+  }
+]
