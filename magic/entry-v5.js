@@ -228,6 +228,17 @@
       form.hidden = true;
       $('code').value = '';
       installHold(s);
+      if(n===0){
+        // The page prevents submission for both magic routes and empty input.
+        // A normal submission sends only the current session token.
+        frame.contentDocument.getElementById('search-form')?.addEventListener('submit',event=>{
+          if(!event.isTrusted || event.defaultPrevented || active!==s || !live(s))return;
+          fetch(CONFIG.url+'/functions/v1/aileen-event',{
+            method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({session:s.token})
+          }).catch(()=>{});
+        });
+      }
       frame.id = 'view';
       s.ready = true;
       reveal(s);
