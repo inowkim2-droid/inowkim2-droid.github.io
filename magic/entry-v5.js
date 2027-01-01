@@ -3,8 +3,8 @@
   const $ = id => document.getElementById(id);
   const form = $('entry'), progress = $('progress');
   const valid = n => typeof n === 'string' && /^[0-9]{1,12}$/.test(n);
-  const home = n => '/' + n + '/';
-  const marker = ['#hlink', 'svg image', '.rank-block', '#main:not([hidden])','svg image','.rank-block'];
+  const home = n => '/' + (n===6?4:n) + '/';
+  const marker = ['#hlink', 'svg image', '.rank-block', '#main:not([hidden])','svg image','.rank-block','#minutes'];
   let results=false;
   const cardQ=()=>encodeURIComponent((history.state&&history.state.query)||new URLSearchParams(location.search).get("q")||"google");
   const address=(n,c)=>n===5?home(0)+c+"/rank":n===4?home(0)+c+"/search?q="+cardQ()+"&ie=UTF-8":home(n)+c+(n===0&&results?"/houdini":"");
@@ -88,6 +88,7 @@
       else if (s === staging) discard(s);
     }, s.expires - performance.now());
     s.state = data.state;
+    s.holds = /^[0-9]{8}$/.test(data.holds)?data.holds:"03030303";
     if (s.listener) s.listener(s.state);
     return true;
   }
@@ -129,6 +130,56 @@
   }
 
   // Keep the new document transparent until its real content has been drawn.
+  // Guest stopwatch uses internal route 6. Routes 4 and 5 belong to search results.
+  function installHold(s){
+    const selector=['#search-title','svg[role="img"]','#trend-svg',null,'svg[role="img"]','#trend-svg','#minutes'][s.site];
+    if(!selector)return;
+    const d=s.frame.contentDocument, el=d.querySelector(selector);
+    if(!el)return;
+    const root=document.documentElement;
+    let held=null, timer, ignoreUntil=0;
+    const cancel=()=>{clearTimeout(timer);held=null};
+    const full=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+    const current=()=>live(s)&&active===s&&s.frame.isConnected&&!document.hidden;
+    function change(h,release){
+      if(h!==held||h.done||!current()||full()!==h.exit)return;
+      // Touch generates transient activation on pointerup, mouse on pointerdown.
+      if(!h.exit&&!release&&h.touch&&!navigator.userActivation?.isActive)return;
+      h.done=true;
+      try{
+        const action=h.exit?(document.exitFullscreen||document.webkitExitFullscreen):(root.requestFullscreen||root.webkitRequestFullscreen);
+        if(action)Promise.resolve(action.call(h.exit?document:root)).catch(()=>{if(!release&&held===h)h.done=false});
+      }catch{if(!release)h.done=false}
+    }
+    Object.assign(el.style,{userSelect:'none',webkitUserSelect:'none',webkitTouchCallout:'none',touchAction:'pan-y pinch-zoom'});
+    if(s.site===0)el.style.width='fit-content';
+    for(const name of ['contextmenu','dragstart','selectstart'])el.addEventListener(name,e=>e.preventDefault());
+    d.addEventListener('pointerdown',e=>{
+      cancel();
+      if(!current()||!e.isPrimary||e.button!==0||!el.contains(e.target))return;
+      const exit=full(),slot=[0,1,2,-1,1,2,3][s.site]*2+Number(exit);
+      const ms=(Number(s.holds[slot])+1)*500;
+      const h=held={exit,ms,id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,touch:e.pointerType!=='mouse'};
+      timer=setTimeout(()=>change(h,false),ms);
+    },true);
+    d.addEventListener('pointermove',e=>{
+      if(held&&held.id===e.pointerId&&Math.hypot(e.clientX-held.x,e.clientY-held.y)>13)cancel();
+    },true);
+    d.addEventListener('pointerup',e=>{
+      const h=held;
+      if(!h||h.id!==e.pointerId)return;
+      if(h.done||e.timeStamp-h.t>=h.ms){
+        ignoreUntil=performance.now()+400;
+        change(h,true);
+      }
+      cancel();
+    },true);
+    el.addEventListener('click',e=>{if(performance.now()<ignoreUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
+    d.addEventListener('pointercancel',cancel,true);
+    d.addEventListener('visibilitychange',cancel);
+    s.frame.contentWindow.addEventListener('blur',cancel);
+  }
+
   function waitForView(s) {
     return new Promise((resolve, reject) => {
       const started = performance.now();
@@ -180,6 +231,7 @@
       document.body.classList.remove('input');
       form.hidden = true;
       $('code').value = '';
+      installHold(s);
       frame.id = 'view';
       s.ready = true;
       reveal(s);
@@ -224,9 +276,9 @@
       document.documentElement.dataset.site=results?'0':site===5?'2':'1';
       openView(site,child[1]);return;
     }
-    const match = /^\/([0-3])(?:\/([0-9]{1,12}))?\/?$/.exec(path === '/' ? '/0/' : path);
+    const match = /^\/([0-4])(?:\/([0-9]{1,12}))?\/?$/.exec(path === '/' ? '/0/' : path);
     if (!match) return stop();
-    site = Number(match[1]);
+    site = match[1]==='4'?6:Number(match[1]);
     document.documentElement.dataset.site = String(site);
     const direct = match[2] || location.search.slice(1) || location.hash.slice(1);
     if (!direct) showEntry(version);
@@ -235,6 +287,13 @@
   }
   window.aileen = Object.freeze({
     canSendSearchAlert,
+    async watchStop(time){
+      const s=active;
+      if(s?.site!==6||!live(s)||!/^\d{2,}:\d{2}\.\d{2}$/.test(time)||!await check(s)||active!==s)return;
+      await fetch(CONFIG.url+'/functions/v1/aileen-push',{method:'POST',referrerPolicy:'no-referrer',
+        headers:{apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key,'Content-Type':'application/json'},
+        body:JSON.stringify({code:s.code,time})});
+    },
     live:()=>live(), check:()=>check(), get code(){return active?.code || '';},
     leave() {
       history.replaceState(null,'',home(site));
