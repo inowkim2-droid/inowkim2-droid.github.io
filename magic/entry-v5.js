@@ -201,6 +201,10 @@
       const dialog=document.createElement('dialog');
       dialog.setAttribute('aria-label','Search Sharing Consent');
       dialog.lang='en-US';
+      dialog.classList.add('search-sharing-consent');
+      const backdropStyle=document.createElement('style');
+      backdropStyle.textContent='dialog.search-sharing-consent::backdrop{background:transparent;}';
+      document.head.append(backdropStyle);
       dialog.style.cssText='box-sizing:border-box;width:min(92vw,440px);max-height:calc(100dvh - 28px);overflow:auto;position:fixed;inset:auto 0 calc(12px + env(safe-area-inset-bottom, 0px));margin:0 auto;padding:20px;border:1px solid #d0d4dc;border-radius:18px;background:#fff;color:#202124;font:16px/1.55 system-ui,sans-serif;box-shadow:0 10px 40px #0005';
       const title=document.createElement('h2');
       title.textContent='Search Sharing';
@@ -218,6 +222,7 @@
         if(consentPrompt===prompt)consentPrompt=null;
         if(dialog.open)dialog.close();
         dialog.remove();
+        backdropStyle.remove();
         resolve(mode);
       }};
       consentPrompt=prompt;
@@ -293,11 +298,13 @@
         // Show the page underneath the modal without enabling its input.
         progress.hidden=true;
         frame.style.opacity='1';
+        frame.style.filter='blur(6px)';
         frame.style.pointerEvents='none';
         frame.inert=true;
         s.shareMode=await requestSearchConsent();
         if(id!==version || active!==s || !live(s))return false;
         frame.style.removeProperty('opacity');
+        frame.style.removeProperty('filter');
         frame.style.removeProperty('pointer-events');
       }
       installHold(s);
