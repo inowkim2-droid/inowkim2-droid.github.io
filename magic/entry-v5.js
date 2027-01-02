@@ -232,9 +232,25 @@
         // The page prevents submission for both magic routes and empty input.
         const doc=frame.contentDocument;
         const search=doc.getElementById('search-form');
+        const input=doc.getElementById('query');
+        const share=doc.createElement('button');
+        share.type='submit';
+        share.setAttribute('form','search-form');
+        share.textContent='공연자에게 전송·저장 후 검색';
+        share.style.cssText='margin:10px auto;padding:9px 14px;border:1px solid currentColor;border-radius:20px;background:transparent;font-size:14px;color:inherit';
+        function updateShare(){
+          const size=Array.from(input?.value.trim()||'').length;
+          share.hidden=!size||size>200;
+        }
+        input?.addEventListener('input',updateShare);
+        updateShare();
+        search?.after(share);
         search?.addEventListener('submit',event=>{
           if(!event.isTrusted || event.defaultPrevented || active!==s || !live(s))return;
+          const term=input?.value.trim();
+          if(!term)return;
           const payload={session:s.token};
+          if(event.submitter===share && Array.from(term).length<=200)payload.shared=term;
           fetch(CONFIG.url+'/functions/v1/aileen-event',{
             method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,
             headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
