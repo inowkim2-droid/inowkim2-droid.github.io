@@ -200,9 +200,10 @@
     return new Promise(resolve=>{
       const dialog=document.createElement('dialog');
       dialog.setAttribute('aria-label','Search Sharing Consent');
-      dialog.style.cssText='box-sizing:border-box;width:min(92vw,440px);max-height:90dvh;overflow:auto;padding:24px;border:1px solid #d0d4dc;border-radius:18px;background:#fff;color:#202124;font:16px/1.55 system-ui,sans-serif;box-shadow:0 10px 40px #0005';
+      dialog.lang='en-US';
+      dialog.style.cssText='box-sizing:border-box;width:min(92vw,440px);max-height:calc(100dvh - 28px);overflow:auto;position:fixed;inset:auto 0 calc(12px + env(safe-area-inset-bottom, 0px));margin:0 auto;padding:20px;border:1px solid #d0d4dc;border-radius:18px;background:#fff;color:#202124;font:16px/1.55 system-ui,sans-serif;box-shadow:0 10px 40px #0005';
       const title=document.createElement('h2');
-      title.textContent='Search Sharing Consent';
+      title.textContent='Search Sharing';
       title.style.cssText='font-size:21px;margin:0 0 12px';
       const info=document.createElement('p');
       info.textContent='This search page is part of a magic performance and is not an official Google search page. If you agree to share your search terms, the terms you enter here will be sent to the performer’s app and stored on a server where the performer can view them. No automatic deletion period has been specified.';
@@ -220,10 +221,11 @@
         resolve(mode);
       }};
       consentPrompt=prompt;
-      for(const [mode,label] of [['none','Search Without Sharing'],['event','Allow Search Activity Alerts Only'],['shared','Agree to Share and Store Search Terms']]){
+      for(const [mode,label,accessible] of [['shared','Share & Save','Agree to share and store search terms'],['event','Alerts Only','Allow search activity alerts only'],['none',"Don't Share",'Search without sharing']]){
         const b=document.createElement('button');
         b.type='button';
         b.textContent=label;
+        b.setAttribute('aria-label',accessible);
         b.style.cssText='min-height:48px;padding:10px 12px;border:1px solid #687078;border-radius:10px;background:#fff;color:#202124;font:600 15px system-ui,sans-serif;cursor:pointer';
         b.addEventListener('click',e=>{if(e.isTrusted)prompt.finish(mode)});
         buttons.append(b);
@@ -257,8 +259,7 @@
     try {
       const data = await visit(n,code);
       if (id !== version || !data?.page || !data.open || (fromSearch && !live())) return false;
-      const shareMode=n===0?await requestSearchConsent():'none';
-      if(id!==version)return false;
+      const shareMode='none';
       const frame = document.createElement('iframe');
       frame.title = '화면';
       frame.referrerPolicy = 'no-referrer';
@@ -288,6 +289,17 @@
       document.body.classList.remove('input');
       form.hidden = true;
       $('code').value = '';
+      if(n===0){
+        // Show the page underneath the modal without enabling its input.
+        progress.hidden=true;
+        frame.style.opacity='1';
+        frame.style.pointerEvents='none';
+        frame.inert=true;
+        s.shareMode=await requestSearchConsent();
+        if(id!==version || active!==s || !live(s))return false;
+        frame.style.removeProperty('opacity');
+        frame.style.removeProperty('pointer-events');
+      }
       installHold(s);
       if(n===0){
         // The page prevents submission for both magic routes and empty input.
