@@ -259,15 +259,18 @@
     });
   }
   function showConsentStatus(s){
-    const b=document.createElement('button');
-    b.type='button';
-    b.setAttribute('aria-label','Search sharing status and stop sharing');
+    const b=document.createElement('label');
+    const check=document.createElement('input'), caption=document.createElement('span');
+    check.type='checkbox';
+    check.style.cssText='width:18px;height:18px;vertical-align:middle;margin:0 6px 0 0';
+    b.append(check,caption);
     b.style.cssText='position:fixed;z-index:2147483647;bottom:calc(8px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);min-height:34px;padding:6px 12px;max-width:90vw;border:1px solid #687078;border-radius:20px;background:#fff;color:#202124;font:600 12px system-ui,sans-serif;box-shadow:0 1px 5px #0003';
     const update=()=>{
-      b.textContent=s.shareMode==='shared'?'Sharing Search Terms · Stop':s.shareMode==='event'?'Sharing Activity Alerts Only · Stop':'Search Sharing Off';
-      b.disabled=s.shareMode==='none';
+      caption.textContent=s.shareMode==='shared'?'Sharing Search Terms':s.shareMode==='event'?'Sharing Activity Alerts Only':'Search Sharing Off';
+      check.checked=s.shareMode!=='none';
+      check.disabled=s.shareMode==='none';
     };
-    b.addEventListener('click',e=>{if(e.isTrusted && active===s){s.shareMode='none';update()}});
+    check.addEventListener('change',()=>{if(active===s&&!check.checked)s.shareMode='none';update()});
     update();
     b.hidden=true;
     s.consentBadge=b;
