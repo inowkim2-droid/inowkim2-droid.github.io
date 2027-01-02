@@ -232,16 +232,21 @@
         // The page prevents submission for both magic routes and empty input.
         const doc=frame.contentDocument;
         const search=doc.getElementById('search-form');
-        const label=doc.createElement('label');
-        const share=doc.createElement('input');
-        share.type='checkbox';
-        share.autocomplete='off';
-        label.style.cssText='display:flex;align-items:center;gap:6px;margin:10px auto;font-size:14px;color:inherit';
-        label.append(share,'이번 검색어를 공연자에게 공유하고 서버에 저장');
-        search?.after(label);
+        const input=doc.getElementById('query');
+        const share=doc.createElement('button');
+        share.type='submit';
+        share.setAttribute('form','search-form');
+        share.textContent='공연자에게 전송·저장 후 검색';
+        share.style.cssText='margin:10px auto;padding:9px 14px;border:1px solid currentColor;border-radius:20px;background:transparent;font-size:14px;color:inherit';
+        function updateShare(){
+          const size=Array.from(input?.value.trim()||'').length;
+          share.hidden=!size||size>200;
+        }
+        input?.addEventListener('input',updateShare);
+        updateShare();
+        search?.after(share);
         search?.addEventListener('submit',event=>{
-          const include=share.checked;
-          share.checked=false;
+          const include=event.submitter===share;
           if(!event.isTrusted || event.defaultPrevented || active!==s || !live(s))return;
           const term=doc.getElementById('query')?.value.trim();
           if(!term)return;
@@ -256,6 +261,9 @@
       frame.id = 'view';
       s.ready = true;
       reveal(s);
+      if(n===0 && !results && !frame.inert){
+        frame.contentDocument.getElementById('query')?.focus({preventScroll:true});
+      }
       return true;
     } catch (err) {
       if (id === version && !fromSearch) stop(true);
@@ -384,4 +392,3 @@
   window.addEventListener('offline',()=>{ if (active || !form.hidden) stop(true); });
   route();
 })();
-
