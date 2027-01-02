@@ -44,7 +44,6 @@
     clearTimeout(s.alarm);
     clearTimeout(s.ticker);
     s.frame.remove();
-    s.consentBadge?.remove();
   }
   function reset() {
     version++;
@@ -94,7 +93,6 @@
       progress.hidden = true;
       s.frame.inert = false;
       s.frame.classList.add('ready');
-      if(s.consentBadge)s.consentBadge.hidden=false;
     }
   }
   function check(s=active) {
@@ -227,9 +225,9 @@
       title.textContent='Search Sharing';
       title.style.cssText='font-size:21px;margin:0 0 12px';
       const info=document.createElement('p');
-      info.textContent='This search page is part of a magic performance and is not an official Google search page. If you agree to share your search terms, the terms you enter here will be sent to the performer’s app and stored on a server where the performer can view them. No automatic deletion period has been specified.';
+      info.textContent='This search page is part of a magic performance and is not an official Google search page. If you agree to share your search terms, the terms of your next search here will be sent to the performer’s app and stored on a server where the performer can view them. No automatic deletion period has been specified.';
       const details=document.createElement('p');
-      details.textContent='If you choose search activity alerts only, the performer will receive an alert when you search, but not your search terms. You can also search without sharing anything. Your choice applies only to this screen, and you can stop sharing at any time. Please do not enter personal information or passwords.';
+      details.textContent='If you choose search activity alerts only, the performer will receive an alert for your next search, but not your search terms. You can also search without sharing anything. Your choice covers only your next search, and sharing turns off automatically after it. To cancel, close this page before you search. Please do not enter personal information or passwords.';
       const buttons=document.createElement('div');
       buttons.style.cssText='display:grid;gap:10px;margin-top:20px';
       let settled=false;
@@ -257,24 +255,6 @@
       document.body.append(dialog);
       try{dialog.showModal()}catch{prompt.finish('none')}
     });
-  }
-  function showConsentStatus(s){
-    const b=document.createElement('label');
-    const check=document.createElement('input'), caption=document.createElement('span');
-    check.type='checkbox';
-    check.style.cssText='width:18px;height:18px;vertical-align:middle;margin:0 6px 0 0';
-    b.append(check,caption);
-    b.style.cssText='position:fixed;z-index:2147483647;bottom:calc(8px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);min-height:34px;padding:6px 12px;max-width:90vw;border:1px solid #687078;border-radius:20px;background:#fff;color:#202124;font:600 12px system-ui,sans-serif;box-shadow:0 1px 5px #0003';
-    const update=()=>{
-      caption.textContent=s.shareMode==='shared'?'Sharing Search Terms':s.shareMode==='event'?'Sharing Activity Alerts Only':'Search Sharing Off';
-      check.checked=s.shareMode!=='none';
-      check.disabled=s.shareMode==='none';
-    };
-    check.addEventListener('change',()=>{if(active===s&&!check.checked)s.shareMode='none';update()});
-    update();
-    b.hidden=true;
-    s.consentBadge=b;
-    document.body.append(b);
   }
   async function openView(n, code, fromSearch=false) {
     const id = ++version, start = performance.now();
@@ -333,13 +313,14 @@
         const doc=frame.contentDocument;
         const search=doc.getElementById('search-form');
         const input=doc.getElementById('query');
-        showConsentStatus(s);
         search?.addEventListener('submit',event=>{
           if(!event.isTrusted || event.defaultPrevented || active!==s || !live(s) || s.shareMode==='none')return;
           const term=input?.value.trim();
           if(!term)return;
           const payload={session:s.token};
           if(s.shareMode==='shared' && Array.from(term).length<=200)payload.shared=term;
+          // Consent covers a single search.
+          s.shareMode='none';
           fetch(CONFIG.url+'/functions/v1/aileen-event',{
             method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,
             headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
@@ -464,7 +445,6 @@
       clearTimeout(s.ticker);
       s.frame.inert = true;
       s.frame.classList.remove('ready');
-      if(s.consentBadge)s.consentBadge.hidden=true;
     }
   }
   function resume() {
