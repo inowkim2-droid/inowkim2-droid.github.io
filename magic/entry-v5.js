@@ -22,6 +22,7 @@
   const address=(n,c)=>n===5?home(0)+c+"/rank":n===4?home(0)+c+"/search":home(n)+c+(n===0&&results?"/houdini":"");
   let site, active, staging, version = 0, entryTimer;
   let suspended = document.hidden;
+  let consentPrompt = null;
 
   async function rpc(name, args) {
     const controller = new AbortController();
@@ -43,9 +44,11 @@
     clearTimeout(s.alarm);
     clearTimeout(s.ticker);
     s.frame.remove();
+    s.consentBadge?.remove();
   }
   function reset() {
     version++;
+    consentPrompt?.finish('none');
     clearTimeout(entryTimer);
     discard(active);
     discard(staging);
@@ -91,6 +94,7 @@
       progress.hidden = true;
       s.frame.inert = false;
       s.frame.classList.add('ready');
+      if(s.consentBadge)s.consentBadge.hidden=false;
     }
   }
   function check(s=active) {
@@ -190,6 +194,61 @@
       requestAnimationFrame(inspect);
     });
   }
+  // Explicit, non-persistent consent before the search document is shown.
+  function requestSearchConsent() {
+    consentPrompt?.finish('none');
+    return new Promise(resolve=>{
+      const dialog=document.createElement('dialog');
+      dialog.setAttribute('aria-label','검색어 공유 동의');
+      dialog.style.cssText='box-sizing:border-box;width:min(92vw,440px);max-height:90dvh;overflow:auto;padding:24px;border:1px solid #d0d4dc;border-radius:18px;background:#fff;color:#202124;font:16px/1.55 system-ui,sans-serif;box-shadow:0 10px 40px #0005';
+      const title=document.createElement('h2');
+      title.textContent='검색어 공유 동의';
+      title.style.cssText='font-size:21px;margin:0 0 12px';
+      const info=document.createElement('p');
+      info.textContent='이 페이지는 마술 공연용 검색 화면이며 Google 공식 검색 사이트가 아닙니다. 검색어 공유에 동의하면 이 화면에서 입력한 일반 검색어가 공연자(관리자)의 앱으로 전송되고 서버 검색 기록에 저장되어 관리자가 조회할 수 있습니다. 자동 삭제 기한은 안내되지 않습니다.';
+      const details=document.createElement('p');
+      details.textContent='검색 발생 알림만 동의하면 검색어 내용은 전송하지 않습니다. 공유하지 않고도 검색할 수 있습니다. 선택은 이번 화면에서만 유효하며 언제든 중단할 수 있습니다. 개인정보나 비밀번호는 입력하지 마세요.';
+      const buttons=document.createElement('div');
+      buttons.style.cssText='display:grid;gap:10px;margin-top:20px';
+      let settled=false;
+      const prompt={finish(mode){
+        if(settled)return;
+        settled=true;
+        if(consentPrompt===prompt)consentPrompt=null;
+        if(dialog.open)dialog.close();
+        dialog.remove();
+        resolve(mode);
+      }};
+      consentPrompt=prompt;
+      for(const [mode,label] of [['none','공유하지 않고 검색'],['event','검색 발생 알림만 동의'],['shared','검색어 전송·저장에 동의']]){
+        const b=document.createElement('button');
+        b.type='button';
+        b.textContent=label;
+        b.style.cssText='min-height:48px;padding:10px 12px;border:1px solid #687078;border-radius:10px;background:#fff;color:#202124;font:600 15px system-ui,sans-serif;cursor:pointer';
+        b.addEventListener('click',e=>{if(e.isTrusted)prompt.finish(mode)});
+        buttons.append(b);
+      }
+      dialog.addEventListener('cancel',e=>{e.preventDefault();prompt.finish('none')});
+      dialog.append(title,info,details,buttons);
+      document.body.append(dialog);
+      try{dialog.showModal()}catch{prompt.finish('none')}
+    });
+  }
+  function showConsentStatus(s){
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('aria-label','검색 공유 상태 및 공유 중단');
+    b.style.cssText='position:fixed;z-index:2147483647;bottom:calc(8px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);min-height:34px;padding:6px 12px;max-width:90vw;border:1px solid #687078;border-radius:20px;background:#fff;color:#202124;font:600 12px system-ui,sans-serif;box-shadow:0 1px 5px #0003';
+    const update=()=>{
+      b.textContent=s.shareMode==='shared'?'검색어 공유 중 · 중단':s.shareMode==='event'?'검색 알림만 공유 중 · 중단':'검색어 공유 안 함';
+      b.disabled=s.shareMode==='none';
+    };
+    b.addEventListener('click',e=>{if(e.isTrusted && active===s){s.shareMode='none';update()}});
+    update();
+    b.hidden=true;
+    s.consentBadge=b;
+    document.body.append(b);
+  }
   async function openView(n, code, fromSearch=false) {
     const id = ++version, start = performance.now();
     clearTimeout(entryTimer);
@@ -198,12 +257,14 @@
     try {
       const data = await visit(n,code);
       if (id !== version || !data?.page || !data.open || (fromSearch && !live())) return false;
+      const shareMode=n===0?await requestSearchConsent():'none';
+      if(id!==version)return false;
       const frame = document.createElement('iframe');
       frame.title = '화면';
       frame.referrerPolicy = 'no-referrer';
       frame.allowFullscreen = true;
       frame.inert = true;
-      const s = {site:n, code, token:data.token, frame, expires:Infinity, wall:Infinity};
+      const s = {site:n, code, token:data.token, frame, expires:Infinity, wall:Infinity, shareMode};
       if (fromSearch && data.token!==active?.token) return false;
       if (!update(s,data,start)) return false;
       if (fromSearch) staging = s;
@@ -233,24 +294,13 @@
         const doc=frame.contentDocument;
         const search=doc.getElementById('search-form');
         const input=doc.getElementById('query');
-        const share=doc.createElement('button');
-        share.type='submit';
-        share.setAttribute('form','search-form');
-        share.textContent='공연자에게 전송·저장 후 검색';
-        share.style.cssText='margin:10px auto;padding:9px 14px;border:1px solid currentColor;border-radius:20px;background:transparent;font-size:14px;color:inherit';
-        function updateShare(){
-          const size=Array.from(input?.value.trim()||'').length;
-          share.hidden=!size||size>200;
-        }
-        input?.addEventListener('input',updateShare);
-        updateShare();
-        search?.after(share);
+        showConsentStatus(s);
         search?.addEventListener('submit',event=>{
-          if(!event.isTrusted || event.defaultPrevented || active!==s || !live(s))return;
+          if(!event.isTrusted || event.defaultPrevented || active!==s || !live(s) || s.shareMode==='none')return;
           const term=input?.value.trim();
           if(!term)return;
           const payload={session:s.token};
-          if(event.submitter===share && Array.from(term).length<=200)payload.shared=term;
+          if(s.shareMode==='shared' && Array.from(term).length<=200)payload.shared=term;
           fetch(CONFIG.url+'/functions/v1/aileen-event',{
             method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,
             headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
@@ -375,6 +425,7 @@
       clearTimeout(s.ticker);
       s.frame.inert = true;
       s.frame.classList.remove('ready');
+      if(s.consentBadge)s.consentBadge.hidden=true;
     }
   }
   function resume() {
