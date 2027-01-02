@@ -199,15 +199,15 @@
     consentPrompt?.finish('none');
     return new Promise(resolve=>{
       const dialog=document.createElement('dialog');
-      dialog.setAttribute('aria-label','검색어 공유 동의');
+      dialog.setAttribute('aria-label','Search Sharing Consent');
       dialog.style.cssText='box-sizing:border-box;width:min(92vw,440px);max-height:90dvh;overflow:auto;padding:24px;border:1px solid #d0d4dc;border-radius:18px;background:#fff;color:#202124;font:16px/1.55 system-ui,sans-serif;box-shadow:0 10px 40px #0005';
       const title=document.createElement('h2');
-      title.textContent='검색어 공유 동의';
+      title.textContent='Search Sharing Consent';
       title.style.cssText='font-size:21px;margin:0 0 12px';
       const info=document.createElement('p');
-      info.textContent='이 페이지는 마술 공연용 검색 화면이며 Google 공식 검색 사이트가 아닙니다. 검색어 공유에 동의하면 이 화면에서 입력한 일반 검색어가 공연자(관리자)의 앱으로 전송되고 서버 검색 기록에 저장되어 관리자가 조회할 수 있습니다. 자동 삭제 기한은 안내되지 않습니다.';
+      info.textContent='This search page is part of a magic performance and is not an official Google search page. If you agree to share your search terms, the terms you enter here will be sent to the performer’s app and stored on a server where the performer can view them. No automatic deletion period has been specified.';
       const details=document.createElement('p');
-      details.textContent='검색 발생 알림만 동의하면 검색어 내용은 전송하지 않습니다. 공유하지 않고도 검색할 수 있습니다. 선택은 이번 화면에서만 유효하며 언제든 중단할 수 있습니다. 개인정보나 비밀번호는 입력하지 마세요.';
+      details.textContent='If you choose search activity alerts only, the performer will receive an alert when you search, but not your search terms. You can also search without sharing anything. Your choice applies only to this screen, and you can stop sharing at any time. Please do not enter personal information or passwords.';
       const buttons=document.createElement('div');
       buttons.style.cssText='display:grid;gap:10px;margin-top:20px';
       let settled=false;
@@ -220,7 +220,7 @@
         resolve(mode);
       }};
       consentPrompt=prompt;
-      for(const [mode,label] of [['none','공유하지 않고 검색'],['event','검색 발생 알림만 동의'],['shared','검색어 전송·저장에 동의']]){
+      for(const [mode,label] of [['none','Search Without Sharing'],['event','Allow Search Activity Alerts Only'],['shared','Agree to Share and Store Search Terms']]){
         const b=document.createElement('button');
         b.type='button';
         b.textContent=label;
@@ -237,10 +237,10 @@
   function showConsentStatus(s){
     const b=document.createElement('button');
     b.type='button';
-    b.setAttribute('aria-label','검색 공유 상태 및 공유 중단');
+    b.setAttribute('aria-label','Search sharing status and stop sharing');
     b.style.cssText='position:fixed;z-index:2147483647;bottom:calc(8px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);min-height:34px;padding:6px 12px;max-width:90vw;border:1px solid #687078;border-radius:20px;background:#fff;color:#202124;font:600 12px system-ui,sans-serif;box-shadow:0 1px 5px #0003';
     const update=()=>{
-      b.textContent=s.shareMode==='shared'?'검색어 공유 중 · 중단':s.shareMode==='event'?'검색 알림만 공유 중 · 중단':'검색어 공유 안 함';
+      b.textContent=s.shareMode==='shared'?'Sharing Search Terms · Stop':s.shareMode==='event'?'Sharing Activity Alerts Only · Stop':'Search Sharing Off';
       b.disabled=s.shareMode==='none';
     };
     b.addEventListener('click',e=>{if(e.isTrusted && active===s){s.shareMode='none';update()}});
