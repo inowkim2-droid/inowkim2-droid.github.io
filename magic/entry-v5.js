@@ -230,16 +230,26 @@
       installHold(s);
       if(n===0){
         // The page prevents submission for both magic routes and empty input.
-        // Only explicitly shared normal submissions enter the performer notification.
-        frame.contentDocument.getElementById('search-form')?.addEventListener('submit',event=>{
+        const doc=frame.contentDocument;
+        const search=doc.getElementById('search-form');
+        const label=doc.createElement('label');
+        const share=doc.createElement('input');
+        share.type='checkbox';
+        share.autocomplete='off';
+        label.style.cssText='display:flex;align-items:center;gap:6px;margin:10px auto;font-size:14px;color:inherit';
+        label.append(share,'이번 검색어를 공연자에게 공유하고 서버에 저장');
+        search?.after(label);
+        search?.addEventListener('submit',event=>{
+          const include=share.checked;
+          share.checked=false;
           if(!event.isTrusted || event.defaultPrevented || active!==s || !live(s))return;
-          const term=frame.contentDocument.getElementById('query')?.value.trim();
-          if(!term||Array.from(term).length>200)return;
-          if(!window.confirm('이 검색어를 공연자에게 알림으로 보내고 서버에 저장할까요?\n취소해도 Google 검색은 계속됩니다.'))return;
-          if(active!==s||!live(s))return;
+          const term=doc.getElementById('query')?.value.trim();
+          if(!term)return;
+          const payload={session:s.token};
+          if(include && Array.from(term).length<=200)payload.shared=term;
           fetch(CONFIG.url+'/functions/v1/aileen-event',{
             method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,
-            headers:{'Content-Type':'application/json'},body:JSON.stringify({session:s.token,shared:term})
+            headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
           }).catch(()=>{});
         });
       }
