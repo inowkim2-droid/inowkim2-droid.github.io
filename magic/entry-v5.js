@@ -137,6 +137,23 @@
     const d=s.frame.contentDocument, el=d.querySelector(selector);
     if(!el)return;
     const root=document.documentElement;
+    if(s.site===6){
+      Object.assign(el.style,{touchAction:'manipulation',userSelect:'none',webkitTouchCallout:'none'});
+      let pending=false;
+      el.addEventListener('click',async e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        if(pending||!live(s)||active!==s||!s.frame.isConnected||document.hidden)return;
+        pending=true;
+        try{
+          const exit=document.fullscreenElement||document.webkitFullscreenElement;
+          const fn=exit?(document.exitFullscreen||document.webkitExitFullscreen):(root.requestFullscreen||root.webkitRequestFullscreen);
+          if(fn)await fn.call(exit?document:root);
+        }catch(err){console.warn('Fullscreen unavailable',err.name)}
+        finally{pending=false}
+      });
+      return;
+    }
     let held=null, timer, ignoreUntil=0;
     const cancel=()=>{clearTimeout(timer);held=null};
     const full=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
